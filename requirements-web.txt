@@ -1,0 +1,10 @@
+-r requirements.txt
+fastapi==0.120.4
+uvicorn==0.38.0
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+opencv-python==4.11.0.86
+protobuf==5.29.6
+faster-whisper==1.2.1
+ctranslate2==4.9.5
+av==19.1.0

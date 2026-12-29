@@ -1,0 +1,35 @@
+name: zhiwei
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      ZHIWEI_PUBLIC_HOST: ${ZHIWEI_PUBLIC_HOST:?set a DNS hostname}
+      OMP_NUM_THREADS: "4"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    volumes:
+      - ../models:/app/models:ro
+      - ../experiments/first-gpu/runs:/app/experiments/first-gpu/runs:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${ZHIWEI_RAM:-12g}
+    pids_limit: 256
+    networks: [backend]
+    restart: unless-stopped
+  proxy:
+    image: nginx:stable-alpine
+    ports:
+      - "${ZHIWEI_BIND:-127.0.0.1}:443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./private:/etc/nginx/private:ro
+    depends_on: [api]
+    networks: [backend,front]
+    restart: unless-stopped
+networks:
+  backend:
+    internal: true
+  front: {}

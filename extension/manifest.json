@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "知微 · 内容检测",
+  "version": "1.0.0",
+  "description": "主动选择文字或检查当前 Gmail 邮件，在本机完成分析。",
+  "permissions": ["contextMenus","sidePanel","storage","activeTab","scripting"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker":"background.js"},
+  "action": {"default_title":"打开知微检测"},
+  "side_panel": {"default_path":"panel.html"},
+  "commands": {"_execute_action":{"suggested_key":{"default":"Alt+Shift+Z"},"description":"打开知微侧栏"}}
+}

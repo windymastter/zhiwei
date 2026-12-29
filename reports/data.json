@@ -1,0 +1,99 @@
+{
+  "seed": 42,
+  "sets": {
+    "ai/train": {
+      "n": 27312,
+      "labels": {
+        "1": 12222,
+        "0": 15090
+      }
+    },
+    "ai/val": {
+      "n": 5786,
+      "labels": {
+        "0": 3179,
+        "1": 2607
+      }
+    },
+    "ai/test": {
+      "n": 5738,
+      "labels": {
+        "0": 3251,
+        "1": 2487
+      }
+    },
+    "rumor/train": {
+      "n": 2307,
+      "labels": {
+        "1": 1016,
+        "0": 1291
+      }
+    },
+    "rumor/val": {
+      "n": 496,
+      "labels": {
+        "1": 215,
+        "0": 281
+      }
+    },
+    "rumor/test": {
+      "n": 485,
+      "labels": {
+        "1": 212,
+        "0": 273
+      }
+    },
+    "rumor/external_news": {
+      "n": 178,
+      "labels": {
+        "1": 78,
+        "0": 100
+      }
+    },
+    "ai_extra/test": {
+      "n": 2857,
+      "labels": {
+        "0": 1089,
+        "1": 1768
+      }
+    },
+    "ai_extra/val": {
+      "n": 2757,
+      "labels": {
+        "1": 1731,
+        "0": 1026
+      }
+    },
+    "ai_extra/train": {
+      "n": 20839,
+      "labels": {
+        "1": 13976,
+        "0": 6863
+      }
+    },
+    "english/pool": {
+      "n": 21025,
+      "labels": {
+        "HF": 4181,
+        "HR": 8362,
+        "MF": 4181,
+        "MR": 4301
+      }
+    }
+  },
+  "audit": {
+    "ai_raw": 39781,
+    "ai_short": 322,
+    "ai_repeated": 623,
+    "ai_conflicting_keys": 0,
+    "rumor_raw": 3387,
+    "rumor_repeated": 96,
+    "rumor_short": 3,
+    "rumor_conflicting_keys": 0,
+    "rumor_similar_pairs": 807,
+    "crossfake_missing": 2,
+    "extra_raw": 66001,
+    "extra_hc3_source": 37027,
+    "extra_excluded": 2521
+  }
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>知微检测</title><link rel="stylesheet" href="panel.css"></head>
+<body><header><strong>知微 <small>内容检测</small></strong><a target="_blank" rel="noreferrer" href="http://127.0.0.1:8765/">本机工作台 ↗</a></header>
+<details id="pair"><summary>连接本机服务</summary><p>在工作台「浏览器插件」生成一次性配对码。</p><div class="row"><input id="code" maxlength="8" placeholder="8 位配对码" inputmode="numeric"><button id="connect">配对</button></div><button id="forget" class="soft">清除本机连接</button></details>
+<section><nav><button id="text">双维检测</button><button id="mail">邮件筛查</button></nav>
+<button id="article" class="soft">预览当前网页正文</button>
+<button id="extract" class="soft">预览当前 Gmail 邮件</button>
+<div id="fields" hidden><input id="sender" placeholder="可见发件地址（选填）"><input id="subject" placeholder="主题（选填）"></div>
+<textarea id="draft" placeholder="粘贴文字，或在网页中选中文字后右键检测"></textarea>
+<div id="links"></div><p id="scope"></p>
+<div class="row"><button class="soft" id="clear">清空</button><button id="run">开始检测</button></div></section>
+<p role="status" id="status"></p><div id="results"></div>
+<footer>仅发送至本机 127.0.0.1:8765。不会读取整个邮箱或访问邮件链接。切换标签页将清空侧栏。</footer>
+<script src="panel.js"></script></body></html>

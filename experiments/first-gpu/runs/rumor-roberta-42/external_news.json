@@ -1,0 +1,78 @@
+{
+  "0": {
+    "precision": 0.5988023952095808,
+    "recall": 1.0,
+    "f1-score": 0.7490636704119851,
+    "support": 100.0
+  },
+  "1": {
+    "precision": 1.0,
+    "recall": 0.14102564102564102,
+    "f1-score": 0.24719101123595505,
+    "support": 78.0
+  },
+  "accuracy": 0.6235955056179775,
+  "macro avg": {
+    "precision": 0.7994011976047903,
+    "recall": 0.5705128205128205,
+    "f1-score": 0.49812734082397003,
+    "support": 178.0
+  },
+  "weighted avg": {
+    "precision": 0.7746080871963936,
+    "recall": 0.6235955056179775,
+    "f1-score": 0.5291419433573202,
+    "support": 178.0
+  },
+  "confusion": [
+    [
+      100,
+      0
+    ],
+    [
+      67,
+      11
+    ]
+  ],
+  "validation_cutoff": {
+    "0": {
+      "precision": 0.5975609756097561,
+      "recall": 0.98,
+      "f1-score": 0.7424242424242424,
+      "support": 100.0
+    },
+    "1": {
+      "precision": 0.8571428571428571,
+      "recall": 0.15384615384615385,
+      "f1-score": 0.2608695652173913,
+      "support": 78.0
+    },
+    "accuracy": 0.6179775280898876,
+    "macro avg": {
+      "precision": 0.7273519163763066,
+      "recall": 0.5669230769230769,
+      "f1-score": 0.5016469038208169,
+      "support": 178.0
+    },
+    "weighted avg": {
+      "precision": 0.7113103394276318,
+      "recall": 0.6179775280898876,
+      "f1-score": 0.5314059007268582,
+      "support": 178.0
+    },
+    "confusion": [
+      [
+        98,
+        2
+      ],
+      [
+        66,
+        12
+      ]
+    ]
+  },
+  "dataset": "external_news",
+  "model": "roberta",
+  "task": "rumor",
+  "precision": "bf16"
+}

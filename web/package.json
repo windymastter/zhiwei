@@ -1,0 +1,6 @@
+{
+ "name":"zhiwei-local","private":true,"type":"module",
+ "scripts":{"build":"vite build","dev":"vite"},
+ "dependencies":{"vue":"3.5.22","lucide-vue-next":"0.544.0"},
+ "devDependencies":{"@vitejs/plugin-vue":"6.0.1","vite":"7.3.1"}
+}

@@ -1,0 +1,42 @@
+{
+  "ai": [
+    {
+      "n": 21953,
+      "characters": 198,
+      "sentences": 5,
+      "mean": 43.9,
+      "diversity": 55.1,
+      "repeat": 5.6,
+      "punct": 9.2
+    },
+    {
+      "n": 26198,
+      "characters": 356.0,
+      "sentences": 9.0,
+      "mean": 40.8,
+      "diversity": 43.6,
+      "repeat": 10.0,
+      "punct": 10.1
+    }
+  ],
+  "rumor": [
+    {
+      "n": 1291,
+      "characters": 123,
+      "sentences": 3,
+      "mean": 34.5,
+      "diversity": 69.6,
+      "repeat": 2.4,
+      "punct": 13.1
+    },
+    {
+      "n": 1016,
+      "characters": 126.0,
+      "sentences": 3.0,
+      "mean": 30.8,
+      "diversity": 71.0,
+      "repeat": 2.4,
+      "punct": 12.5
+    }
+  ]
+}
