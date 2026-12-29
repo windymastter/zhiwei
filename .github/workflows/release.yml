@@ -63,7 +63,16 @@ jobs:
         run: |
           npm --prefix web ci
           npm --prefix web run build
-          docker build -f deploy/Dockerfile --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+          # Reuse the verified CPU layers on the host when runtime inputs match.
+          runtime=dependencies
+          if [[ "$(git rev-parse HEAD:requirements.txt)" == 8a2c62dbc463dc201303820f8f470c7b8c18956f &&
+                "$(git rev-parse HEAD:requirements-web.txt)" == 84cc020c34721671accab5f05beae64550cf6097 &&
+                "$(git rev-parse HEAD:deploy/Dockerfile)" == 7adc67396b11475628ab72e57394b3e59bca41c7 ]]; then
+            runtime="$IMAGE@sha256:be91843711b9c9c3c2d4cf66afbe74e7ccfee526f5bfc918b0531cb812891fa1"
+          fi
+          docker build -f deploy/Dockerfile --build-arg ZHIWEI_RUNTIME="$runtime" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
       - name: Smoke test without production credentials or weights
         run: |
           docker run --rm --network none --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
@@ -89,7 +98,7 @@ jobs:
           digest=${ref##*@}
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "Image: `$ref`" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Image: `%s`\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: publish

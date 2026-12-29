@@ -11,8 +11,6 @@ services:
       MKL_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "1"
       MALLOC_ARENA_MAX: "2"
-    ports:
-      - "127.0.0.1:18765:8765"
     volumes:
       - /opt/zhiwei/assets/models:/app/models:ro
       - /opt/zhiwei/assets/experiments/first-gpu/runs:/app/experiments/first-gpu/runs:ro
@@ -32,7 +30,12 @@ services:
       options:
         max-size: 5m
         max-file: "2"
-    networks: [backend]
+    networks:
+      backend:
+        ipv4_address: 172.18.0.2
 networks:
   backend:
     internal: true
+    ipam:
+      config:
+        - subnet: 172.18.0.0/28

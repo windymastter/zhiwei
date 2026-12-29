@@ -138,3 +138,12 @@ UTF-8 JSONL 每行一个对象。平台自带分类训练工具可分别导入 t
 ```
 
 仅在需要重建时，依次使用本机 scripts/fetch.py（补齐公开数据和 RoBERTa）、scripts/prepare.py（重建划分）、scripts/package.py（刷新清单和压缩包）。保留资料和 models 中的本机权重。重建会更新生成物，需保留旧版才能复现旧实验。平台基础包不包含这些重建脚本、原始数据和本地演示模型。
+
+## 6. GitHub Actions 发布
+
+[发布工作流](.github/workflows/release.yml) 会检查发往 main 的 PR。主仓库更新 main 或在 Actions 中手动选择 main 运行时，还会构建 CPU 镜像、测试图片和视频、推送 GHCR，再通过 HTTPS 请求生产机更新。可在 [Actions](https://github.com/windymastter/zhiwei/actions/workflows/release.yml) 查看结果。切换容器时可能短暂中断服务。
+
+- 生产机使用 [deploy/production](deploy/production) 中的配置，仓库变量 `ZHIWEI_HOST` 填主机名或 IP，不带协议。接收器核验 GitHub 签发的 OIDC 身份、仓库、工作流、分支、提交和镜像摘要。不要在仓库中保存服务器密码或 SSH 私钥。
+- 当前生产环境复用固定摘要的 CPU 依赖。修改 requirements 文件或 Dockerfile 会触发完整构建。升级依赖时，请先确认新版本能通过在线检测，再更新工作流中的镜像摘要及三个文件的 Git 对象 ID。保留工作流引用的 GHCR 镜像。
+- 权重和指标从服务器 `/opt/zhiwei/assets` 只读挂载。发布不会替换这些文件，也不会修改宿主机的 Nginx、接收器或 Compose 配置。这些文件需要管理员按需单独更新。精简模式支持 8 个分类模型，3 个 Qwen LoRA 模型和浏览器扩展配对需要使用本地版。
+- 发布完成前会检查版本、首页、邮件规则和双维度推理。若切换后检查失败，会尝试恢复上次成功的镜像。已成功部署两个不同版本后，可在服务器运行 `sudo /opt/zhiwei/release.sh rollback` 切换到上一版本。此操作不更改模型文件。

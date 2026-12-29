@@ -4,7 +4,7 @@ import os
 import time
 import urllib.request
 
-base = "http://127.0.0.1:18765"
+base = "http://172.18.0.2:8765"
 host = os.environ["ZHIWEI_PUBLIC_HOST"]
 revision = os.environ["ZHIWEI_REVISION"]
 

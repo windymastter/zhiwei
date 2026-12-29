@@ -110,7 +110,8 @@ def acquire(digest, registry, revision):
         tf.addfile(meta,io.BytesIO(b))
     index={"schemaVersion":2,"manifests":[{"mediaType":info["mediaType"],"size":len(raw),"digest":digest,
         "platform":{"architecture":"amd64","os":"linux"},
-        "annotations":{"org.opencontainers.image.ref.name":"zhiwei:sha-"+revision}}]}
+        "annotations":{"org.opencontainers.image.ref.name":"zhiwei:sha-"+revision,
+                       "io.containerd.image.name":"docker.io/library/zhiwei:sha-"+revision}}]}
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
         archive=Path(temp)/"image.tar"
         with tarfile.open(archive,"w") as tf:
