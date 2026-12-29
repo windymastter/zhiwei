@@ -44,6 +44,15 @@ h2 small,h3 small{font-weight:400;font-size:13px;color:var(--muted)}
 .tool{font-size:13.5px;color:#626e87;gap:6px;min-height:30px}
 .tools i,.editor-bottom i{display:block;width:1px;height:14px;background:var(--line)}
 .popup{position:relative;display:flex}
+.account-toggle{font-size:14px}
+.account-toggle b{background:var(--soft);color:var(--accent);font-size:15px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%}
+.account-toggle strong{max-width:98px;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.member .account-menu{right:0;top:calc(100% + 12px);width:206px;z-index:20}
+.account-menu>div{padding:8px 12px 11px;font-size:14px;overflow-wrap:anywhere;border-bottom:1px solid var(--line);margin-bottom:5px}
+.account-menu small{display:block;color:var(--sub);margin-top:2px}
+.account-menu p{font-size:12px;color:#b53547;padding:6px}
+@media(max-width:1080px){.account-toggle strong{display:none}}
+@media(min-width:761px) and (max-width:920px){.head-inner:has(.member) .brand span{display:none}}
 .dropdown{background:white;padding:6px;border-radius:12px;box-shadow:0 10px 26px #2430681a;border:1px solid var(--line);position:absolute;z-index:5;min-width:174px}
 .examples{right:0;top:calc(100% + 6px)}
 .modes{bottom:calc(100% + 7px);left:0;min-width:202px}

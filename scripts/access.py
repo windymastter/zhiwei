@@ -6,6 +6,7 @@ import re
 import secrets
 import threading
 import time
+import accounts
 from pathlib import Path
 
 from fastapi import HTTPException, Request
@@ -38,6 +39,7 @@ class Pair(BaseModel):
 
 
 def install(app):
+    accounts.install(app)
     @app.middleware("http")
     async def protect(request: Request, call_next):
         path = request.url.path
@@ -62,6 +64,9 @@ def install(app):
                 return JSONResponse({"detail": "请先在知微工作台配对扩展。"}, 403)
         elif (origin and origin not in ORIGINS) or headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "不允许跨站访问。"}, 403)
+        denied = await accounts.protect(request)
+        if denied is not None:
+            return denied
         if request.method == "POST":
             media = path == "/api/v1/jobs"
             limit = (100 if headers.get("x-media-kind") == "video" else 10)*1024**2 if media else 256*1024
@@ -71,6 +76,9 @@ def install(app):
             if not media and headers.get("content-type", "").split(";")[0].strip() != "application/json":
                 return JSONResponse({"detail": "仅接收 JSON。"}, 415)
         response = await call_next(request)
+        if path.startswith(accounts.PREFIX) and response.status_code == 422:
+            # Do not reflect submitted credentials in framework validation errors.
+            response = JSONResponse({"detail": "请检查账号、用户名和密码格式。"}, 422)
         response.headers["Cache-Control"] = "no-store"
         return response
 

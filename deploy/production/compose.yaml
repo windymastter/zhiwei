@@ -7,11 +7,13 @@ services:
       ZHIWEI_PUBLIC_HOST: ${ZHIWEI_PUBLIC_HOST:?public host required}
       ZHIWEI_REVISION: ${ZHIWEI_REVISION:?revision required}
       ZHIWEI_COMPACT: "1"
+      ZHIWEI_ACCOUNTS_DB: /var/lib/zhiwei/accounts.sqlite3
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "1"
       MALLOC_ARENA_MAX: "2"
     volumes:
+      - /opt/zhiwei/accounts:/var/lib/zhiwei:rw
       - /opt/zhiwei/assets/models:/app/models:ro
       - /opt/zhiwei/assets/experiments/first-gpu/runs:/app/experiments/first-gpu/runs:ro
     read_only: true

@@ -8,7 +8,17 @@ import Analysis from './Analysis.vue'
 import Media from './Media.vue'
 import Mail from './Mail.vue'
 import Plugin from './Plugin.vue'
-import {Image,Video,MailOpen,Puzzle} from 'lucide-vue-next'
+import {Image,Video,MailOpen,Puzzle,LogOut} from 'lucide-vue-next'
+defineProps({user:Object})
+const emit=defineEmits(['logout'])
+const signingOut=ref(false),logoutError=ref('')
+async function signOut(){
+ if(signingOut.value)return
+ signingOut.value=true
+ try{await api('v1/auth/logout',{});emit('logout')}
+ catch(e){logoutError.value=e.message}
+ finally{signingOut.value=false}
+}
 const locationHost=location.host
 import {api,samples,titles,pct,tasks,report} from './state'
 
@@ -101,7 +111,20 @@ onMounted(()=>{
     <div class="wrap head-inner">
       <button class="brand" @click="channel='text';go(0)"><img :src="logo" alt=""/>知微<span>智能检测平台</span></button>
       <nav><button v-for="([name,icon],i) in nav" :key="i" :class="{active:page===i}" @click="go(i)"><component :is="icon" :size="17"/>{{name}}</button></nav>
-      <div class="head-status"><span :class="{online}"><i/>{{online?(remote?'服务器在线':'本地服务在线'):'未连接'}}</span><button class="icon" aria-label="使用说明" title="使用说明" @click="dialog.showModal()"><CircleHelp :size="20"/></button></div>
+      <div class="head-status">
+        <span :class="{online}" v-if="!user"><i/>{{online?(remote?'服务器在线':'本地服务在线'):'未连接'}}</span>
+        <button class="icon" aria-label="使用说明" title="使用说明" @click="dialog.showModal()"><CircleHelp :size="20"/></button>
+        <div class="popup member" v-if="user" @click.stop>
+          <button class="account-toggle" :aria-expanded="menu==='account'" aria-label="账户菜单" @click="toggle('account')">
+            <b>{{Array.from(user.username)[0]}}</b><strong>{{user.username}}</strong><ChevronDown :size="15"/>
+          </button>
+          <div v-if="menu==='account'" class="dropdown account-menu">
+            <div>{{user.username}}<small>@{{user.account}}</small></div>
+            <button :disabled="signingOut" @click="signOut"><LogOut :size="16"/>退出登录</button>
+            <p role="alert" v-if="logoutError">{{logoutError}}</p>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
   <main class="wrap">

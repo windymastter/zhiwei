@@ -141,6 +141,10 @@ UTF-8 JSONL 每行一个对象。平台自带分类训练工具可分别导入 t
 
 ## 6. GitHub Actions 发布
 
+生产网站使用站内账号。注册时填写账号、用户名和密码即可，账号忽略大小写，用户名只用于显示。注册成功后自动进入工作台，右上角账户菜单可退出登录。无需邮箱，暂不提供自助找回密码。登录会话有效期为 7 天。本机离线版保留免登录使用方式。
+
+生产配置将账户信息、加盐的 scrypt 密码哈希和会话摘要保存到服务器的 `/opt/zhiwei/accounts/accounts.sqlite3`，容器使用 `ZHIWEI_ACCOUNTS_DB` 指向独立挂载的数据库。首次部署前为 UID/GID 10001 建立权限为 0700 的独立目录。请定期做 SQLite 在线备份，不要将数据库或备份提交到 Git。启用此功能后仅回滚到同样支持账户的版本，旧版镜像将无法通过新的鉴权和发布检查。
+
 [发布工作流](.github/workflows/release.yml) 会检查发往 main 的 PR。主仓库更新 main 或在 Actions 中手动选择 main 运行时，还会构建 CPU 镜像、测试图片和视频、推送 GHCR，再通过 HTTPS 请求生产机更新。可在 [Actions](https://github.com/windymastter/zhiwei/actions/workflows/release.yml) 查看结果。切换容器时可能短暂中断服务。
 
 - 生产机使用 [deploy/production](deploy/production) 中的配置，仓库变量 `ZHIWEI_HOST` 填主机名或 IP，不带协议。接收器核验 GitHub 签发的 OIDC 身份、仓库、工作流、分支、提交和镜像摘要。不要在仓库中保存服务器密码或 SSH 私钥。

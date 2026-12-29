@@ -11,6 +11,7 @@ scripts/*
 !scripts/media_worker.py
 !scripts/media_jobs.py
 !scripts/access.py
+!scripts/accounts.py
 !web/
 web/*
 !web/dist/

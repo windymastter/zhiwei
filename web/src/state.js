@@ -15,9 +15,11 @@ export async function api(name, body){
   let response
   try{
     response=await fetch('/api/'+name,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
-  }catch{throw Error('无法连接本地服务，请检查启动窗口后重试。')}
+  }catch{throw Error('无法连接服务，请检查网络后重试。')}
+  if(response.status===401&&!name.startsWith('v1/auth/'))window.dispatchEvent(new Event('session-expired'))
+  if(response.status===429)throw Error('操作过于频繁，请稍后再试。')
   const result=await response.json().catch(()=>({}))
-  if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'请求未完成，请检查文本长度或本地服务。')
+  if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'请求未完成，请稍后重试。')
   return result
 }
 export function report(entry){

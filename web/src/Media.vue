@@ -20,6 +20,7 @@ watch([selected,full],()=>{analysis.value=null;seq++;analyzing.value=false;error
 watch(()=>props.speech,v=>speech.value=v)
 async function request(path,options){
   const res=await fetch('/api/v1/jobs'+path,options)
+  if(res.status===401)window.dispatchEvent(new Event('session-expired'))
   const value=await res.json()
   if(!res.ok)throw Error(typeof value.detail==='string'?value.detail:'任务请求失败。')
   return value

@@ -1,5 +1,5 @@
 import {createApp} from 'vue'
-import App from './App.vue'
+import Portal from './Portal.vue'
 import './style.css'
 import './extra.css'
-createApp(App).mount('#app')
+createApp(Portal).mount('#app')
