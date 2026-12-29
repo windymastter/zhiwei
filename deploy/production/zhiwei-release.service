@@ -1,0 +1,29 @@
+[Unit]
+Description=Zhiwei GitHub OIDC release receiver
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/zhiwei
+ExecStart=/usr/bin/python3 -u /opt/zhiwei/receiver.py
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/zhiwei /run/zhiwei-deploy
+RuntimeDirectory=zhiwei-deploy
+ProtectHome=yes
+Environment=HOME=/run/zhiwei-deploy
+UMask=0077
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

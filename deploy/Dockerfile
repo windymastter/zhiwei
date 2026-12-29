@@ -8,5 +8,6 @@ RUN pip install --no-cache-dir torch==2.7.1 --index-url https://download.pytorch
     python -c "import av, rapidocr_onnxruntime, faster_whisper, torch"
 COPY scripts/ ./scripts/
 COPY web/dist/ ./web/dist/
+COPY experiments/first-gpu/runs/ ./experiments/first-gpu/runs/
 USER 10001:10001
 CMD ["python","-m","uvicorn","workbench:app","--app-dir","scripts","--host","0.0.0.0","--port","8765","--no-access-log","--no-proxy-headers"]

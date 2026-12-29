@@ -26,6 +26,8 @@ def load_run(out):
     if args.model=='svm':
         svm=joblib.load(out/'model.joblib')
         return args,lambda texts: svm.decision_function(texts)
+    # Non-LoRA checkpoints already contain the whole encoder.
+    args.restore_full=True
     m,f=neural(args,[],cfg)
     if args.model in QWEN:
         from peft import set_peft_model_state_dict, get_peft_model_state_dict
@@ -37,7 +39,7 @@ def load_run(out):
         assert all(torch.equal(v,restored[k].cpu()) for k,v in adapter.items())
         print('Adapter verified',args.model,flush=True)
     else:
-        m.load_state_dict(load_file(out/'model.safetensors'))
+        m.load_state_dict(load_file(out/'model.safetensors',device=DEVICE),assign=True)
     m.eval()
     @torch.inference_mode()
     def margin(texts):

@@ -44,10 +44,11 @@ class CNN(nn.Module):
         return self.fc(torch.cat([layer(x).relu().amax(-1) for layer in self.conv],1))
 
 class Fusion(nn.Module):
-    def __init__(self,path):
+    def __init__(self,path,restore=False):
         super().__init__()
-        from transformers import AutoModel
-        self.encoder=AutoModel.from_pretrained(path,local_files_only=True,add_pooling_layer=False)
+        from transformers import AutoConfig,AutoModel
+        self.encoder=(AutoModel.from_config(AutoConfig.from_pretrained(path,local_files_only=True),add_pooling_layer=False)
+                      if restore else AutoModel.from_pretrained(path,local_files_only=True,add_pooling_layer=False))
         self.proj=nn.Sequential(nn.Linear(7,32),nn.ReLU())
         self.head=nn.Sequential(nn.Dropout(.1),nn.Linear(self.encoder.config.hidden_size+32,2))
 
@@ -56,7 +57,7 @@ class Fusion(nn.Module):
         return self.head(torch.cat([semantic,self.proj(x)],1))
 
 def neural(args,train,meta):
-    from transformers import AutoTokenizer,AutoModelForSequenceClassification
+    from transformers import AutoTokenizer,AutoModelForSequenceClassification,AutoConfig
     name=args.model
     if name=='textcnn':
         if 'vocab' not in meta:
@@ -75,7 +76,7 @@ def neural(args,train,meta):
         raise FileNotFoundError(f'缺少模型目录 {path}，请解压对应模型包')
     tok=AutoTokenizer.from_pretrained(path,local_files_only=True)
     if name=='fusion':
-        model=Fusion(path)
+        model=Fusion(path,restore=getattr(args,'restore_full',False))
         if 'mean' not in meta:
             mat=np.asarray([stats(r['text'][:args.length]) for r in train])
             meta.update(mean=mat.mean(0).tolist(),std=mat.std(0).clip(min=1e-6).tolist())
@@ -83,7 +84,10 @@ def neural(args,train,meta):
         kw={}
         if name in QWEN:
             kw['torch_dtype']=torch.bfloat16 if BF16 else torch.float32
-        model=AutoModelForSequenceClassification.from_pretrained(path,num_labels=2,local_files_only=True,**kw)
+        if getattr(args,'restore_full',False) and name not in QWEN:
+            model=AutoModelForSequenceClassification.from_config(AutoConfig.from_pretrained(path,num_labels=2,local_files_only=True))
+        else:
+            model=AutoModelForSequenceClassification.from_pretrained(path,num_labels=2,local_files_only=True,**kw)
         if name in QWEN:
             from peft import LoraConfig,get_peft_model,TaskType
             if tok.pad_token is None:

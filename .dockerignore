@@ -18,3 +18,14 @@ web/*
 !deploy/
 deploy/*
 !deploy/Dockerfile
+!experiments/
+experiments/*
+!experiments/first-gpu/
+experiments/first-gpu/*
+!experiments/first-gpu/runs/
+experiments/first-gpu/runs/*
+!experiments/first-gpu/runs/*/
+experiments/first-gpu/runs/*/*
+!experiments/first-gpu/runs/*/test.json
+!experiments/first-gpu/runs/*/extra_test.json
+!experiments/first-gpu/runs/*/external_news.json

@@ -116,7 +116,7 @@ function explanation(p,k) {
           <td>{{m.score!=null?pct(m.cutoff):'—'}}</td>
           <td>{{m.score!=null?verdict(k,m.positive):'—'}}</td>
           <td>{{m.ms!=null?m.ms+' ms':'—'}}</td>
-          <td><button class="link" v-if="m.score==null" :disabled="!!comparing" @click="compare(m)"><LoaderCircle class="spin" v-if="comparing===m.id" :size="14"/><Play v-else :size="13"/>{{comparing===m.id?'推理中':'运行'}}</button><span v-else>{{m.default?'默认模型':'已完成'}}</span></td>
+          <td><span v-if="m.available===false">仅本地版</span><button class="link" v-else-if="m.score==null" :disabled="!!comparing" @click="compare(m)"><LoaderCircle class="spin" v-if="comparing===m.id" :size="14"/><Play v-else :size="13"/>{{comparing===m.id?'推理中':'运行'}}</button><span v-else>{{m.default?'默认模型':'已完成'}}</span></td>
         </tr></tbody>
       </table>
     </div>

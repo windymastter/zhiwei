@@ -1,0 +1,119 @@
+name: Zhiwei CI and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test server, API access, mail and extension
+        run: |
+          python -m pip install fastapi==0.120.4 httpx==0.28.1
+          python -m compileall -q scripts
+          python scripts/test_upgrade.py
+          node --check extension/background.js
+          node --check extension/panel.js
+          bash -n deploy/production/release.sh
+          ZHIWEI_IMAGE=local:test ZHIWEI_PUBLIC_HOST=test.example ZHIWEI_REVISION=test docker compose -f deploy/production/compose.yaml config --quiet
+      - name: Build web application
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'windymastter/zhiwei'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/windymastter/zhiwei
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build production image
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+          docker build -f deploy/Dockerfile --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Smoke test without production credentials or weights
+        run: |
+          docker run --rm --network none --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
+          import sys
+          sys.path.insert(0, "scripts")
+          import workbench as app
+          assert len(app.catalog()) == 11
+          assert (app.DIST/"index.html").is_file()
+          from media_worker import image_job,video_job
+          assets = app.DIST/"assets"
+          assert image_job(next(assets.glob("notice-*.png")).read_bytes())["rows"]
+          assert video_job(next(assets.glob("notice-*.mp4")).read_bytes(),False)["rows"]
+          '
+      - name: Publish immutable image reference
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker push "$IMAGE:$GITHUB_SHA"
+          ref=$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{index .RepoDigests 0}}')
+          digest=${ref##*@}
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image: `$ref`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: zhiwei-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify main and request an OIDC-authenticated release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ vars.ZHIWEI_HOST }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || { echo "Superseded commit"; exit 1; }
+          python3 deploy/production/dispatch.py
+          echo "Deployed \`$GITHUB_SHA\` and passed the server inference probe." >> "$GITHUB_STEP_SUMMARY"

@@ -6,6 +6,7 @@ import zipfile
 import json
 import logging
 import math
+import os
 import re
 import threading
 import time
@@ -52,6 +53,10 @@ LABELS={"ai-mixed-42":"RoBERTa · 混合训练","ai-fusion-42":"RoBERTa · 特�
         **{f"{task}-{k}-42":n for task in TASKS for k,n in [("svm","TF-IDF + SVM"),("textcnn","TextCNN")]}}
 MAX_CHARS=3000
 LOG=logging.getLogger("uvicorn.error")
+COMPACT=os.getenv("ZHIWEI_COMPACT")=="1"
+
+def enabled(name):
+    return not (COMPACT and "qwen" in name)
 
 class Request(BaseModel):
     text:str=Field(min_length=1,max_length=MAX_CHARS)
@@ -128,6 +133,8 @@ def features(text):
             "punct":round(100*len(re.findall(r'[^\w\s]',s))/max(1,len(s)),1)}
 
 def batch(f,texts,size=12):
+    if COMPACT:
+        size=min(size,4)
     return [float(x) for i in range(0,len(texts),size) for x in f(texts[i:i+size])]
 
 def summarize(values,weights,cut):
@@ -189,14 +196,14 @@ def catalog():
         task=name.split('-')[0]
         main=read(name,'test.json')['validation_cutoff']
         other=read(name,('extra_test' if task=='ai' else 'external_news')+'.json')['validation_cutoff']
-        rows.append(dict(id=name,task=task,name=label,default=name==TASKS[task],
+        rows.append(dict(id=name,task=task,name=label,default=name==TASKS[task],available=enabled(name),
                          main=main['macro avg']['f1-score'],external=other['macro avg']['f1-score'],
                          recall=main['1']['recall'],precision=main['1']['precision']))
     return rows
 
 @app.get("/api/status")
 def status():
-    return {"service":"zhiwei","models":catalog(),"limit":MAX_CHARS}
+    return {"service":"zhiwei","models":catalog(),"limit":MAX_CHARS,"revision":os.getenv("ZHIWEI_REVISION","local")}
 
 @app.post("/api/analyze")
 def detect(body:Request):
@@ -214,6 +221,8 @@ def compare(body:Compare):
     name=body.model
     if name not in LABELS or not valid(body.text):
         raise HTTPException(422,"请检查模型与输入文本。")
+    if not enabled(name):
+        raise HTTPException(409,"当前服务器未启用此模型，请使用本地版。")
     with LOCK:
         import torch
         predict=None

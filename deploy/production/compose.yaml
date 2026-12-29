@@ -1,0 +1,38 @@
+name: zhiwei
+services:
+  api:
+    image: ${ZHIWEI_IMAGE:?immutable image required}
+    pull_policy: never
+    environment:
+      ZHIWEI_PUBLIC_HOST: ${ZHIWEI_PUBLIC_HOST:?public host required}
+      ZHIWEI_REVISION: ${ZHIWEI_REVISION:?revision required}
+      ZHIWEI_COMPACT: "1"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+      MALLOC_ARENA_MAX: "2"
+    ports:
+      - "127.0.0.1:18765:8765"
+    volumes:
+      - /opt/zhiwei/assets/models:/app/models:ro
+      - /opt/zhiwei/assets/experiments/first-gpu/runs:/app/experiments/first-gpu/runs:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,nodev,size=160m
+    user: "10001:10001"
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2500m
+    memswap_limit: 3200m
+    cpus: 3
+    pids_limit: 160
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
+    networks: [backend]
+networks:
+  backend:
+    internal: true
