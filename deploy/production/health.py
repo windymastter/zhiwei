@@ -51,7 +51,10 @@ try:
     request("/api/v1/auth/logout", {})
     request("/api/v1/auth/login", credentials)
     status = request("/api/status")
-    assert status["revision"] == revision and len(status["models"]) == 11
+    assert status["revision"] == revision
+    assert len([m for m in status["models"] if m["id"].endswith("-42")]) == 11
+    assert sorted(m["task"] for m in status["models"] if m["default"]) == ["ai","rumor"]
+    assert not any(m["id"].startswith("rumor-") and m["id"].endswith("-v2") for m in status["models"])
     assert request("/api/v1/capabilities")["location"] == "server"
     sample = {"text": "今天下午三点在图书馆门口集合，记得带上学生证。"}
     assert request("/api/v1/mail/analyze", sample)["level"] == "quiet"

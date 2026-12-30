@@ -3,6 +3,7 @@
 !scripts/
 scripts/*
 !scripts/workbench.py
+!scripts/fusion_model.py
 !scripts/benchmark.py
 !scripts/demo.py
 !scripts/detect_trained.py

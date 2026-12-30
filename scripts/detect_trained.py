@@ -1,4 +1,5 @@
 """Use the two trained classifiers with the validation cutoffs. No network required."""
+import os
 import sys
 from functools import lru_cache
 import json
@@ -6,6 +7,14 @@ from pathlib import Path
 from demo import gui
 
 ROOT=Path(__file__).resolve().parents[1]
+COMPACT=os.getenv("ZHIWEI_COMPACT")=="1"
+RESEARCH=ROOT/("models/zhiwei-gated-v2" if COMPACT else "experiments/local-gated")
+
+def has_bundle(task):
+    if (COMPACT and task!='ai') or os.getenv('ZHIWEI_FUSION','1')!='1':
+        return False
+    return all((RESEARCH/task/f).is_file() for f in ('config.json','results.json','gate.safetensors'))
+
 EXPERIMENT=ROOT/'experiments/first-gpu/runs'
 if not EXPERIMENT.exists():
     EXPERIMENT=ROOT/'runs'
@@ -27,11 +36,18 @@ def load(name):
     model.load_state_dict(load_file(folder/'model.safetensors'),strict=True,assign=True)
     model.to(device).eval()
     @torch.inference_mode()
-    def predict(texts):
+    def encode(texts, features=True):
         tokens=tokenizer(texts,truncation=True,max_length=cfg['length'],padding=True,return_tensors='pt').to(device)
         with torch.autocast(device,dtype=torch.bfloat16,enabled=device=='cuda' and torch.cuda.is_bf16_supported()):
+            if features:
+                out=model.bert(**tokens)
+                z=model.classifier(model.dropout(out.pooler_output)).float()
+                return (z[:,1]-z[:,0]).cpu().numpy(),out.last_hidden_state[:,0].float().cpu().numpy()
             z=model(**tokens).logits.float()
-        return (z[:,1]-z[:,0]).tolist()
+            return (z[:,1]-z[:,0]).tolist()
+    def predict(texts):
+        return encode(texts,False)
+    predict.encode=encode
     return predict,cfg['length'],threshold
 
 def detect(text):
@@ -43,7 +59,11 @@ def detect(text):
     lines=[]
     for name,labels in [('ai-mixed-42',('更接近人工文本','有 AI 生成或混写特征')),
                         ('rumor-roberta-42',('微博谣言风险较低','微博谣言风险较高，建议核查'))]:
-        predict,length,threshold=load(name)
+        if name=='ai-mixed-42' and has_bundle('ai'):
+            from fusion_model import load_predictor
+            predict,length,threshold=load_predictor('ai','weighted')
+        else:
+            predict,length,threshold=load(name)
         value=float(predict([text[:length]])[0])
         if not math.isfinite(value):
             raise ValueError('模型得分异常')

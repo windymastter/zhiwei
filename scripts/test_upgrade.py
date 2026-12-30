@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 import access
+import workbench
 from workbench import app
 
 
@@ -20,11 +21,34 @@ class Upgrade(unittest.TestCase):
         self.addCleanup(self.c.close)
 
     def test_web(self):
-        self.assertEqual(len(self.c.get("/api/status").json()["models"]), 11)
+        models=self.c.get("/api/status").json()["models"]
+        self.assertEqual(len([m for m in models if m["id"].endswith("-42")]), 11)
+        self.assertEqual(sorted(m["task"] for m in models if m["default"]), ["ai","rumor"])
         self.assertEqual(self.c.get("/api/v1/capabilities").json()["location"], "local")
         self.assertEqual(self.c.post("/api/analyze",json={"text":"短"}).status_code,422)
         self.assertEqual(self.c.post("/api/analyze",json={},headers={"Origin":"https://unrelated.invalid"}).status_code,403)
         self.assertEqual(self.c.post("/api/analyze",content="{}").status_code,415)
+
+    def test_inference_limits_and_cache(self):
+        sample="第一句消息较长。第二句，第三句。第四部分，也请核实。第五部分有变化。"
+        calls=[]
+        def predict(rows):
+            calls.extend(rows)
+            return [len(t)/100 for t in rows]
+        with patch.object(workbench,'COMPACT',True), patch.object(workbench,'_margins',workbench.OrderedDict()):
+            short=workbench.candidates([sample]*8,'auto')
+            self.assertEqual(len(short),16)
+            self.assertEqual(len({a for a,b,c in short}),8)
+            self.assertGreater(len(workbench.candidates([sample]*8,'full')),16)
+            self.assertEqual(workbench.candidates([sample],'off'),[])
+            for scope,model in [('A','ai'),('A','ai'),('B','ai'),('B','rumor')]:
+                scores=workbench.scored(predict,[sample,sample],model,scope)
+                self.assertEqual(scores,[workbench.sigmoid(len(sample)/100)]*2)
+            self.assertEqual(len(calls),3)
+            self.assertNotIn(sample,str(workbench._margins))
+            with patch.object(workbench.time,'monotonic',return_value=workbench.time.monotonic()+91):
+                workbench.scored(predict,[sample],'ai','A')
+                self.assertEqual(len(calls),4)
 
     def test_pair(self):
         headers = {"x-zhiwei-extension":"a"*32,"Origin":"chrome-extension://"+"a"*32}

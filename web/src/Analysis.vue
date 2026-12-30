@@ -80,7 +80,7 @@ function explanation(p,k) {
         <small>移除{{d.blocks.length>1?'第 '+(piece.block+1)+' 段中':''}}此片段后 {{pct(d.blocks[piece.block].scores[k])}} <ArrowRight :size="12"/> {{pct(d.blocks[piece.block].scores[k]-piece.delta[k])}}</small>
         <small>{{explanation(piece,k)}}</small>
       </div>
-      <p class="micro">高亮反映模型对措辞的敏感度，不能作为事实证据。</p>
+      <p class="micro">{{d.explanation==='limited'?'快速解释优先分析各段较长的短语。':''}}高亮反映模型对措辞的敏感度，不能作为事实证据。</p>
     </div>
     <div v-else class="empty-side"><ScanText/>暂无显著影响</div>
   </div>

@@ -24,6 +24,7 @@ import {api,samples,titles,pct,tasks,report} from './state'
 
 const nav=[['检测工作台',ScanText],['模型表现',ChartColumn],['检测记录',History]]
 const channel=ref('text')
+const fullExplanation=ref(false)
 const remote=ref(!['localhost','127.0.0.1'].includes(location.hostname))
 const caps=ref({})
 const channels=[['text','文本',FileText],['image','图片',Image],['video','视频',Video],['mail','邮件',MailOpen]]
@@ -36,7 +37,7 @@ const headings={
 }
 const heads=computed(()=>[
  headings[channel.value],
- ['模型表现','查看本地训练的 11 组模型在不同测试集上的实际表现。'],
+ ['模型表现','查看各模型在主测试集和扩展测试集上的实际表现。'],
  ['检测记录','仅保留本次页面会话中最近 20 条检测，刷新或关闭页面后自动清空。']
 ])
 const page=ref(0),mode=ref('both'),draft=ref(samples[0].text),models=ref([]),dialog=ref(),editor=ref(),upload=ref()
@@ -75,7 +76,7 @@ async function detect(auto=false){
  busy.value=true;error.value=''
  const id=++serial
  try{
-   const result=await api('analyze',{text:draft.value,mode:mode.value})
+   const result=await api('analyze',{text:draft.value,mode:mode.value,explanation:fullExplanation.value?'full':'auto'})
    if(id!==serial)return
    online.value=true
    const r={id,text:draft.value,mode:mode.value,data:result,time:new Date().toLocaleString('zh-CN',{hour12:false}),example:showExample.value,models:[]}
@@ -168,6 +169,10 @@ onMounted(()=>{
             </div>
             <button class="primary" :disabled="busy||!draft.trim()" @click="detect()" title="Ctrl + Enter"><LoaderCircle v-if="busy" class="spin" :size="20"/><ScanLine v-else :size="20"/>{{busy?'正在检测…':'开始检测'}}</button>
           </div>
+          <label v-if="remote" class="small-note">
+            <input type="checkbox" v-model="fullExplanation" :disabled="busy" />
+            完整分析所有候选片段（耗时较长，不影响正文评分）
+          </label>
           <div v-if="error" role="alert" class="error error-message">{{error}}</div>
         </section>
         <section class="panel overview" aria-live="polite">
@@ -203,7 +208,7 @@ onMounted(()=>{
         <thead><tr><th>模型名称</th><th>主测试集 Macro-F1</th><th>扩展集 Macro-F1</th><th>正类精确率</th><th>正类召回率</th></tr></thead>
         <tbody><tr v-for="m in models.filter(x=>x.task===activeModel)" :key="m.id"><td>{{m.name}} <em v-if="m.default">默认</em></td><td v-for="k in ['main','external']" :key="k"><div class="perf"><i><span :style="{width:pct(m[k])}"/></i>{{(100*m[k]).toFixed(2)}}%</div></td><td>{{pct(m.precision)}}</td><td>{{pct(m.recall)}}</td></tr></tbody>
       </table></div>
-      <p class="small-note">精确率与召回率来自主测试集，均采用验证集选出的阈值。当前是单次训练结果，不能代表所有场景。</p>
+      <p class="small-note">精确率与召回率来自主测试集，阈值由验证集选定。实际表现随文本来源变化。{{remote?'':'门控与集成模型仅用于本地研究，微博新版另用 CHECKED 训练。'}}</p>
     </section>
     <section v-else class="panel history-page">
       <div class="panel-head"><h2><span class="heading-icon"><ClipboardList :size="19"/></span>本次会话 <small>{{records.length}}</small></h2><button class="tool" :disabled="!records.length" @click="records=[]"><Trash2 :size="15"/>清空记录</button></div>

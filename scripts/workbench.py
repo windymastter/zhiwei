@@ -1,6 +1,8 @@
 """Offline inference API and same-origin static web client."""
 from __future__ import annotations
 import gc
+import hashlib
+from collections import OrderedDict
 import io
 import zipfile
 import json
@@ -19,9 +21,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from detect_trained import EXPERIMENT, ROOT, load
+from detect_trained import EXPERIMENT, ROOT, RESEARCH, COMPACT, has_bundle, load
 from mailcheck import inspect_mail
 import access
+from fastapi import Request as HttpRequest
 import media_jobs
 
 app=FastAPI(title="知微 · 智能文本检测",docs_url=None,redoc_url=None,openapi_url=None)
@@ -53,7 +56,21 @@ LABELS={"ai-mixed-42":"RoBERTa · 混合训练","ai-fusion-42":"RoBERTa · 特�
         **{f"{task}-{k}-42":n for task in TASKS for k,n in [("svm","TF-IDF + SVM"),("textcnn","TextCNN")]}}
 MAX_CHARS=3000
 LOG=logging.getLogger("uvicorn.error")
-COMPACT=os.getenv("ZHIWEI_COMPACT")=="1"
+ADDITIONAL = {}
+for task in ("ai", "rumor"):
+    if has_bundle(task):
+        for key, title in (("gate","门控特征融合"), ("weighted","加权概率集成")):
+            identifier = f"{task}-{key}-v2"
+            ADDITIONAL[identifier] = (task, key)
+            LABELS[identifier] = ("AI" if task=="ai" else "微博") + " · " + title
+        if task=="ai":
+            TASKS[task]="ai-weighted-v2"
+
+def predictor(name):
+    if name in ADDITIONAL:
+        from fusion_model import load_predictor
+        return load_predictor(*ADDITIONAL[name])
+    return load(name)
 
 def enabled(name):
     return not (COMPACT and "qwen" in name)
@@ -61,6 +78,7 @@ def enabled(name):
 class Request(BaseModel):
     text:str=Field(min_length=1,max_length=MAX_CHARS)
     mode:Literal["both","ai","rumor"]="both"
+    explanation:Literal["auto","full","off"]="auto"
 
 class Compare(Request):
     model:str=Field(max_length=40)
@@ -141,7 +159,41 @@ def summarize(values,weights,cut):
     score=sum(x*w for x,w in zip(values,weights))/sum(weights)
     return dict(score=score,cutoff=cut,positive=score>cut)
 
-def analyze(text,mode):
+# Only called under LOCK. Retain numeric margins, never text, tokens or cookies.
+_margins = OrderedDict()
+
+def scored(f,texts,model,scope):
+    order=list(dict.fromkeys(texts))
+    values={}
+    if scope:
+        now=time.monotonic()
+        while _margins and next(iter(_margins.values()))[0]<=now:
+            _margins.popitem(last=False)
+        keys={s:(scope,model,hashlib.sha256(s.encode()).digest()) for s in order}
+        values.update({s:_margins[k][1] for s,k in keys.items() if k in _margins})
+    missing=[s for s in order if s not in values]
+    if COMPACT:
+        missing.sort(key=len)
+    for s,margin in zip(missing,batch(f,missing),strict=True):
+        values[s]=sigmoid(margin)
+        if scope:
+            _margins[keys[s]]=(time.monotonic()+90,values[s])
+            if len(_margins)>2048:
+                _margins.popitem(last=False)
+    return [values[s] for s in texts]
+
+def candidates(rows,explanation):
+    if explanation=='off':
+        return []
+    groups=[phrases(row) for row in rows]
+    if COMPACT and explanation=='auto':
+        # Cover every block first. Only score actual remove-and-recompute variants.
+        for g in groups:
+            g.sort(key=lambda span: span[1]-span[0],reverse=True)
+        return [(i,*g[j]) for j in range(4) for i,g in enumerate(groups) if len(g)>j][:16]
+    return [(i,a,b) for i,g in enumerate(groups) for a,b in g]
+
+def analyze(text,mode,explanation="auto",scope=None):
     if not valid(text):
         raise HTTPException(422,"请至少输入 4 个汉字、字母或数字。")
     import torch
@@ -151,22 +203,22 @@ def analyze(text,mode):
     weights=[len(s) for s in inputs]
     parts=[]
     variants=[]
-    for i,raw in enumerate(rows):
-        for a,b in phrases(raw):
-            parts.append(dict(block=i,start=bounds[i][0]+a,end=bounds[i][0]+b,text=raw[a:b],delta={}))
-            variants.append(clean(raw[:a]+raw[b:]))
+    for i,a,b in candidates(rows,explanation):
+        raw=rows[i]
+        parts.append(dict(block=i,start=bounds[i][0]+a,end=bounds[i][0]+b,text=raw[a:b],delta={}))
+        variants.append(clean(raw[:a]+raw[b:]))
     summary={}
     blocks=[dict(number=i+1,text=row,scores={}) for i,row in enumerate(rows)]
-    models={task:load(name) for task,name in TASKS.items() if mode in ("both",task)}
+    models={task:predictor(name) for task,name in TASKS.items() if mode in ("both",task)}
     t=time.perf_counter()
     for task,(f,_,threshold) in models.items():
         t0=time.perf_counter()
-        values=list(map(sigmoid,batch(f,inputs)))
+        values=scored(f,inputs,TASKS[task],scope)
         ms=round(1000*(time.perf_counter()-t0),1)
         summary[task]={**summarize(values,weights,sigmoid(threshold)),"model":LABELS[TASKS[task]],"ms":ms}
         for i,value in enumerate(values):
             blocks[i]["scores"][task]=value
-        scores=list(map(sigmoid,batch(f,variants)))
+        scores=scored(f,variants,TASKS[task],scope)
         for frag,after in zip(parts,scores):
             frag["delta"][task]=values[frag["block"]]-after
     # Use Python string offsets throughout. The web client renders text tokens safely.
@@ -187,6 +239,8 @@ def analyze(text,mode):
     if cursor<len(text):
         tokens.append(dict(text=text[cursor:]))
     return dict(summary=summary,blocks=blocks,features=features(text),pieces=chosen,tokens=tokens,
+                explanation="limited" if COMPACT and explanation=="auto" else "full" if explanation=="auto" else explanation,
+                variants=len(variants),
                 elapsed=round((time.perf_counter()-t)*1000),device="CUDA" if torch.cuda.is_available() else "CPU")
 
 @lru_cache(maxsize=1)
@@ -194,8 +248,14 @@ def catalog():
     rows=[]
     for name,label in LABELS.items():
         task=name.split('-')[0]
-        main=read(name,'test.json')['validation_cutoff']
-        other=read(name,('extra_test' if task=='ai' else 'external_news')+'.json')['validation_cutoff']
+        if name in ADDITIONAL:
+            _,kind=ADDITIONAL[name]
+            metrics=json.loads((RESEARCH/task/'results.json').read_text(encoding="utf8"))
+            main=metrics['test'][kind]
+            other=metrics['ai_extra' if task=='ai' else 'external_news'][kind]
+        else:
+            main=read(name,'test.json')['validation_cutoff']
+            other=read(name,('extra_test' if task=='ai' else 'external_news')+'.json')['validation_cutoff']
         rows.append(dict(id=name,task=task,name=label,default=name==TASKS[task],available=enabled(name),
                          main=main['macro avg']['f1-score'],external=other['macro avg']['f1-score'],
                          recall=main['1']['recall'],precision=main['1']['precision']))
@@ -206,10 +266,12 @@ def status():
     return {"service":"zhiwei","models":catalog(),"limit":MAX_CHARS,"revision":os.getenv("ZHIWEI_REVISION","local")}
 
 @app.post("/api/analyze")
-def detect(body:Request):
+def detect(body:Request,request:HttpRequest):
+    cookie=request.cookies.get(access.accounts.COOKIE) if COMPACT and access.accounts.DB else None
+    scope=hashlib.sha256(cookie.encode()).digest() if cookie else None
     with LOCK:
         try:
-            return analyze(body.text,body.mode)
+            return analyze(body.text,body.mode,body.explanation,scope)
         except HTTPException:
             raise
         except Exception:
@@ -228,8 +290,8 @@ def compare(body:Compare):
         predict=None
         try:
             inputs=[clean(body.text[a:b]) for a,b in chunks(body.text)]
-            if name in TASKS.values():
-                predict,_,cut=load(name)
+            if name in TASKS.values() or name in ADDITIONAL or name=='ai-mixed-42':
+                predict,_,cut=predictor(name)
             else:
                 from benchmark import load_run
                 _,predict=load_run(EXPERIMENT/name)
