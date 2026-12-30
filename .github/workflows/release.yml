@@ -77,10 +77,11 @@ jobs:
             --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
       - name: Smoke test without production credentials or weights
         run: |
-          docker run --rm --network none --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
+          docker run --rm --network none -e ZHIWEI_COMPACT=1 --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
           import sys
           sys.path.insert(0, "scripts")
           import workbench as app
+          assert app.COMPACT and not app.PORTABLE
           assert len(app.catalog()) == 11
           assert (app.DIST/"index.html").is_file()
           from media_worker import image_job,video_job
