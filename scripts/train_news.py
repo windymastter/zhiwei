@@ -1,14 +1,12 @@
 """Train on TrendFact claims only. CrossFake and CED remain evaluation-only."""
 import os
 os.environ.update(OPENBLAS_NUM_THREADS='2',MKL_NUM_THREADS='2',OMP_NUM_THREADS='2')
-import json, hashlib, collections, re, time
-from pathlib import Path
+import json, hashlib, time
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import f1_score,confusion_matrix, classification_report
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.linear_model import LogisticRegression
-from scipy.special import expit
 from news_risk import ROOT, features, transform, predict, lead
 from prepare import key
 from run import records
@@ -63,12 +61,15 @@ def score(y,yp):
     return {'n':len(y),'macro_f1':r['macro avg']['f1-score'],'accuracy':r['accuracy'],
             'positive':r['1'],'confusion':confusion_matrix(y,yp,labels=[0,1]).tolist()}
 
+def claim_rows(ext,ced):
+    blocked={key(lead(r['text'])) for r in ext+ced}
+    return [r for r in read_data() if int(r['label'])<2 and len(key(r['claim']))>=5 and key(lead(r['claim'])) not in blocked]
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
     ext=records('rumor','external_news')
     ced=records('rumor','test')
-    blocked={key(lead(r['text'])) for r in ext+ced}
-    rows=[r for r in read_data() if int(r['label'])<2 and len(key(r['claim']))>=5 and key(lead(r['claim'])) not in blocked]
+    rows=claim_rows(ext,ced)
     text=[lead(r['claim']) for r in rows]
     y=np.array([int(r['label']) for r in rows])
     g=groups(rows)
@@ -80,6 +81,9 @@ def main():
     print('sizes',len(tr),len(val),len(test),'groups',len(set(g)),flush=True)
     np.savez(OUT/'split.npz',train=tr,val=val,test=test,groups=g)
     x,s=features(text)
+    evaluate(rows,ext,ced,y,g,tr,val,test,x,s)
+
+def fit_claims(x,s,y,tr,val):
     p={'idf':np.log((1+len(tr))/(1+np.asarray(x[tr].sum(axis=0)).ravel()))+1,
        'mu':s[tr].mean(0),'sd':np.maximum(s[tr].std(0),.001)}
     X=transform(x,s,p)
@@ -95,9 +99,14 @@ def main():
                 best=(rank,reg,float(cut),clf)
     rank,reg,cut,clf=best
     p.update(w=clf.coef_[0],b=clf.intercept_[0],cut=cut)
+    return p,reg,rank[0],time.perf_counter()-start
+
+def evaluate(rows,ext,ced,y,g,tr,val,test,x,s):
+    p,reg,val_f1,elapsed=fit_claims(x,s,y,tr,val)
+    cut=p['cut']
     np.savez_compressed(OUT/'news.npz',**p)
     report=dict(train=len(tr),val=len(val),test=len(test),groups=len(set(g)),C=reg,
-                threshold=cut,val_f1=rank[0],fit_seconds=time.perf_counter()-start)
+                threshold=cut,val_f1=val_f1,fit_seconds=elapsed)
     roberta,_,basecut=load('rumor-roberta-42')
     for name,items in [('trend',[rows[i] for i in test]),('news',ext),('ced',ced)]:
         texts=[r.get('claim') or r['text'] for r in items]

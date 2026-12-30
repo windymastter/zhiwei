@@ -5,7 +5,7 @@ import json
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.linear_model import LogisticRegression
-from news_risk import features, transform, predict, article_text
+from news_risk import features, transform, predict, article_text, analyze_news, STORE
 from train_news import OUT, score, records
 
 def main():
@@ -33,6 +33,18 @@ def main():
     assert np.isfinite(preds).all()
     report=dict(method='event-disjoint 5-fold adaptation, not external testing',
                 groups=len(set(g)),folds=folds,overall=score(y,preds>.5))
+    if (STORE/'news.npz').exists():
+        # Use only held-out scores for the article branch. The short model is
+        # fitted on TrendFact, with CrossFake excluded from its training data.
+        routed=preds>.5
+        short=0
+        for i,r in enumerate(rows):
+            result=analyze_news(r['text'])
+            if result is not None and result['kind']=='news':
+                routed[i]=result['score']>result['cut']
+                short+=1
+        report['routing']=dict(short=short,article=len(y)-short,**score(y,routed))
+        print('Routed',report['routing'])
     print([round(f['macro_f1'],4) for f in folds],report['overall'])
     (OUT/'article-oof.json').write_text(json.dumps(report,indent=2))
     np.savez_compressed(OUT/'article.npz',**fit(np.arange(len(y))))
