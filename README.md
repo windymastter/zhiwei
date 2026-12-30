@@ -21,10 +21,13 @@ py -3.12 -m venv .venv
 | 功能 | 需要的本地资源 |
 | --- | --- |
 | AI 与谣言双检测、视频片段评分 | `models/chinese-roberta-wwm-ext/`，以及 `experiments/first-gpu/runs/` 下的 `ai-mixed-42` 和 `rumor-roberta-42` 完整训练目录 |
-| 全部 11 个模型对比 | 其余训练目录和适配器，以及 `models/Qwen2.5-0.5B/`、`models/Qwen2.5-1.5B/` |
+| 首轮 11 个模型对比 | 其余训练目录和适配器，以及 `models/Qwen2.5-0.5B/`、`models/Qwen2.5-1.5B/` |
+| 新增门控融合、加权概率集成 | 本地使用 `experiments/local-gated/{ai,rumor}/` 的 gate.safetensors、config.json 和 results.json。微博集成另需原 TextCNN 权重，仅用于本地学术研究 |
 | 中文视频转写 | 执行 `.venv\Scripts\python.exe scripts/fetch_speech.py` 下载语音模型 |
 
 原实验的文件清单见 [runs.sha256](experiments/first-gpu/reports/runs.sha256)。如需自行训练，请阅读 [数据来源](SOURCES.md) 和 [训练平台说明](训练平台使用说明.md)。公开基础模型的下载脚本无法还原本项目的微调权重。
+
+新版默认使用 AI 加权集成和微博 RoBERTa。缺少完整新版权重包时沿用首轮模型。设置 `ZHIWEI_FUSION=0` 并重启可禁用新增模型。生产环境只从只读挂载的 `models/zhiwei-gated-v2/ai/` 加载新版 AI 模型。详见[训练、复测与部署记录](reports/模型优化与推理加速.md)。
 
 ## 本地多入口版本
 
