@@ -37,7 +37,7 @@ def check():
                 assert -1e-8 <= after <= 1.00000001
         print(mode, len(text), len(result["blocks"]), result["device"], flush=True)
     for model in catalog["models"]:
-        if model["default"] or "--all" in sys.argv:
+        if model["default"] or ("--all" in sys.argv and model["available"]):
             item = post("compare", text=sample, model=model["id"])
             assert item["id"] == model["id"] and 0 <= item["score"] <= 1
             if model["default"]:

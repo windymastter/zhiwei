@@ -43,6 +43,10 @@ class NewsTests(unittest.TestCase):
             result=self.query(text).json()
             self.assertEqual(result['status'],'unknown')
             self.assertTrue(result['items'])
+        with patch.object(factcheck,'analyze_news',return_value={'lead':self.row['claim']}):
+            result=self.query('星河市明日将全面停课？请核实。').json()
+            self.assertEqual(result['status'],'unknown')
+            self.assertTrue(result['claim'].endswith('？'))
         self.assertEqual(self.query('完全无关的报纸文章').json()['items'],[])
         self.assertEqual(self.query('x').status_code,422)
         self.assertEqual(self.query('x'*3001).status_code,422)

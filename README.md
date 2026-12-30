@@ -6,9 +6,48 @@
 
 完成文本检测后，打开「新闻核查」可查看新闻模型分数、编辑待查说法、检索辟谣资料及新闻原文。参阅[新闻跨领域检测与联网核查报告](reports/新闻跨领域检测与联网核查.md)了解训练、评估和证据更新方式。
 
-## 从仓库开始
+## 快速使用
 
-仓库包含源码、构建好的网页、浏览器扩展、演示样例和汇总评测结果。**原始语料、训练后权重、基础模型和训练平台压缩包单独保管**。仅克隆代码不会获得已训练的检测器。
+**Windows 10/11 x64 首选 [下载免安装版](https://github.com/windymastter/zhiwei/releases/latest/download/Zhiwei-Windows-x64.zip)**。请选发行版附件，完整解压到可写目录后双击 `start.cmd`。浏览器会打开 [本机工作台](http://127.0.0.1:8765/)。使用期间不要关闭命令行窗口。双击“停止智能检测平台.cmd”退出。
+
+| 下载方式 | 运行条件 | 提供的能力 |
+| --- | --- | --- |
+| Windows x64 免安装包 | 自带 Python 和依赖，文本检测可离线运行 | 双维度 SVM、片段高亮、模型对比、报告、邮件与扩展、联网检索 |
+| Code → Download ZIP 或 git clone | Python 3.10–3.12，首次安装依赖需要联网 | 同一套轻量模型，可另装媒体组件 |
+| 研究环境及服务器 | 自行准备完整依赖、权重和阈值 | RoBERTa、门控与集成等，按实装资源启用 |
+
+**无需训练或下载权重即可使用轻量版。** AI 默认采用混合训练 SVM，微博采用 CED SVM。另带 HC3 基线。详见[模型指标及适用范围](portable/README.md)。轻量版可同步公开新闻和辟谣入口，不带历史索引或新闻专题权重。网页“模型表现”保留研究实验成绩，“模型对比”仅显示已安装的模型。新闻风险和生成倾向均不能证明真伪。
+
+### 源码安装
+
+在 Windows 安装 Python 3.12 后双击 `start.cmd`，首次会创建项目内的 .venv 并安装 Web 依赖。也可以在解压后的项目根目录手动执行以下命令。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lite.txt
+.\.venv\Scripts\python.exe -X utf8 scripts/start_web.py
+```
+
+macOS / Linux 使用以下命令。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-lite.txt
+.venv/bin/python scripts/start_web.py
+```
+
+图片 OCR、视频字幕和画面文字需要在**源码版**的同一虚拟环境安装 `python -m pip install -r requirements-media.txt`，重启后显示相关入口。中文语音转写还需 faster-whisper 和本地语音模型。无需从源码构建网页，除非修改前端。
+
+### 启动排查
+
+- 只有源代码、没有 Python，或首次安装时网络错误，可改用上面的免安装 ZIP。请勿直接打开 web/dist/index.html。
+- 请保留 scripts、portable、web/dist、experiments 和 extension 目录。免安装包还要保留 runtime。避免在压缩软件或只读目录中启动。
+- 若浏览器还是旧版，先退出旧服务再运行新目录中的启动脚本。默认端口为 8765。端口被其他应用占用时请先核对占用程序。
+- 联网检索没有资料时仍可离线检测。检测分数仅用于初筛，不代表作者身份、AI 写作比例或事实结论。
+
+## 研究环境与完整权重
+
+仓库包含源码、构建好的网页、浏览器扩展、轻量模型、演示样例和汇总评测结果。原始语料、神经网络权重、基础模型和训练平台压缩包单独保管。
 
 Windows 下使用 Python 3.12，在仓库根目录执行以下命令。需要 GPU 时，请先在虚拟环境中安装匹配的 PyTorch。
 
@@ -18,7 +57,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 scripts/start_web.py
 ```
 
-没有训练权重时，首屏示例的文本推理会报错。仍可使用邮件规则筛查和图片文字提取。启用完整功能前，请按下表恢复相应资源。
+当本机缺少默认神经网络权重时，网页自动采用轻量模型。设置环境变量 ZHIWEI_PORTABLE=1 可强制使用轻量模式。生产容器保持原模型要求。启用研究功能前，请按下表恢复相应资源。
 
 | 功能 | 需要的本地资源 |
 | --- | --- |

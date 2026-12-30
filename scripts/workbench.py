@@ -2,6 +2,7 @@
 from __future__ import annotations
 import gc
 import hashlib
+from importlib.util import find_spec
 from collections import OrderedDict
 import io
 import zipfile
@@ -27,6 +28,7 @@ import access
 from fastapi import Request as HttpRequest
 import media_jobs
 import factcheck
+import portable_svm
 
 app=FastAPI(title="知微 · 智能文本检测",docs_url=None,redoc_url=None,openapi_url=None)
 access.install(app)
@@ -37,8 +39,9 @@ app.post("/api/v1/mail/analyze")(inspect_mail)
 @app.get("/api/v1/capabilities")
 def capabilities():
     return {"location":"server" if access.HOST else "local", "mail":"rules", "extension":not access.HOST,
-            "news":factcheck.HISTORY.is_file(),
-            "limit":MAX_CHARS, "speech":(ROOT/"models/faster-whisper-base/model.bin").is_file()}
+            "news":factcheck.HISTORY.is_file(), "portable":PORTABLE,
+            "image":media_jobs.has_media("image"),"video":media_jobs.has_media("video"),
+            "limit":MAX_CHARS, "speech":(ROOT/"models/faster-whisper-base/model.bin").is_file() and find_spec("faster_whisper") is not None}
 
 @app.get("/api/v1/extension.zip")
 def extension():
@@ -60,8 +63,33 @@ LABELS={"ai-mixed-42":"RoBERTa · 混合训练","ai-fusion-42":"RoBERTa · 特�
 MAX_CHARS=3000
 LOG=logging.getLogger("uvicorn.error")
 ADDITIONAL = {}
+
+def installed(name):
+    folder=EXPERIMENT/name
+    files=["config.json","decision.json"]
+    if "qwen" in name:
+        base="Qwen2.5-0.5B" if "05" in name else "Qwen2.5-1.5B"
+        files+=["adapter/adapter_model.safetensors"]
+        if not (ROOT/"models"/base/"model.safetensors").is_file():return False
+    elif "svm" in name:
+        files.append("model.joblib")
+    else:
+        files.append("model.safetensors")
+        if "textcnn" not in name:
+            base=ROOT/"models/chinese-roberta-wwm-ext"
+            if not ((base/"config.json").is_file() and any((base/k).is_file() for k in ("vocab.txt","tokenizer.json"))):
+                return False
+    return all((folder/f).is_file() for f in files)
+
+# Never silently change the production classifiers if a deployment loses a mount.
+PORTABLE=not COMPACT and (os.getenv("ZHIWEI_PORTABLE")=="1" or
+         not all(installed(n) for n in TASKS.values()) or
+         not all(find_spec(k) for k in ("torch","safetensors","transformers","sklearn")))
+if PORTABLE:
+    TASKS.update(ai="ai-svm-mix",rumor="rumor-svm-42")
+    LABELS.update(portable_svm.NAMES)
 for task in ("ai", "rumor"):
-    if has_bundle(task):
+    if not PORTABLE and has_bundle(task):
         for key, title in (("gate","门控特征融合"), ("weighted","加权概率集成")):
             identifier = f"{task}-{key}-v2"
             ADDITIONAL[identifier] = (task, key)
@@ -70,13 +98,17 @@ for task in ("ai", "rumor"):
             TASKS[task]="ai-weighted-v2"
 
 def predictor(name):
+    if PORTABLE:
+        return portable_svm.load(name)
     if name in ADDITIONAL:
         from fusion_model import load_predictor
         return load_predictor(*ADDITIONAL[name])
     return load(name)
 
 def enabled(name):
-    return not (COMPACT and "qwen" in name)
+    if PORTABLE:
+        return name in portable_svm.NAMES and portable_svm.file(name).is_file()
+    return name in ADDITIONAL or (not (COMPACT and "qwen" in name) and installed(name))
 
 class Request(BaseModel):
     text:str=Field(min_length=1,max_length=MAX_CHARS)
@@ -199,7 +231,8 @@ def candidates(rows,explanation):
 def analyze(text,mode,explanation="auto",scope=None):
     if not valid(text):
         raise HTTPException(422,"请至少输入 4 个汉字、字母或数字。")
-    import torch
+    if not PORTABLE:
+        import torch
     bounds=chunks(text)
     rows=[text[a:b] for a,b in bounds]
     inputs=[clean(row) for row in rows]
@@ -244,13 +277,19 @@ def analyze(text,mode,explanation="auto",scope=None):
     return dict(summary=summary,blocks=blocks,features=features(text),pieces=chosen,tokens=tokens,
                 explanation="limited" if COMPACT and explanation=="auto" else "full" if explanation=="auto" else explanation,
                 variants=len(variants),
-                elapsed=round((time.perf_counter()-t)*1000),device="CUDA" if torch.cuda.is_available() else "CPU")
+                elapsed=round((time.perf_counter()-t)*1000),device="CUDA" if not PORTABLE and torch.cuda.is_available() else "CPU")
 
 @lru_cache(maxsize=1)
 def catalog():
     rows=[]
     for name,label in LABELS.items():
         task=name.split('-')[0]
+        if PORTABLE and name in portable_svm.NAMES:
+            if enabled(name):
+                m=portable_svm.metadata(name)
+                rows.append(dict(id=name,task=task,name=label,default=name==TASKS[task],available=True,
+                                 main=m["test"],external=m["external"],recall=m["recall"],precision=m["precision"]))
+            continue
         if name in ADDITIONAL:
             _,kind=ADDITIONAL[name]
             metrics=json.loads((RESEARCH/task/'results.json').read_text(encoding="utf8"))
@@ -287,13 +326,12 @@ def compare(body:Compare):
     if name not in LABELS or not valid(body.text):
         raise HTTPException(422,"请检查模型与输入文本。")
     if not enabled(name):
-        raise HTTPException(409,"当前服务器未启用此模型，请使用本地版。")
+        raise HTTPException(409,"当前环境未安装此模型，请选择可用模型。")
     with LOCK:
-        import torch
         predict=None
         try:
             inputs=[clean(body.text[a:b]) for a,b in chunks(body.text)]
-            if name in TASKS.values() or name in ADDITIONAL or name=='ai-mixed-42':
+            if PORTABLE or name in TASKS.values() or name in ADDITIONAL or name=='ai-mixed-42':
                 predict,_,cut=predictor(name)
             else:
                 from benchmark import load_run
@@ -308,6 +346,7 @@ def compare(body:Compare):
             raise HTTPException(503,"该模型暂时不可用，请检查模型文件和可用显存。")
         finally:
             if 'qwen' in name or 'fusion' in name:
+                import torch
                 del predict
                 gc.collect()
                 if torch.cuda.is_available():
@@ -337,7 +376,7 @@ def timeline(rows, cancelled):
         with LOCK:
             if cancelled():
                 return
-            predict,_,cut=load(TASKS["rumor"])
+            predict,_,cut=predictor(TASKS["rumor"])
             part=work[start:start+12]
             for (idx,s),margin in zip(part,predict([s for _,s in part])):
                 values[idx].append((sigmoid(margin),len(s)))

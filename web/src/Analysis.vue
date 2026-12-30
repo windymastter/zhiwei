@@ -47,7 +47,7 @@ async function compare(m){
   }catch(e){err.value=e.message}
   finally{comparing.value=''}
 }
-const comparison=computed(()=>props.models.filter(m=>keys.value.includes(m.task)).map(m=>{
+const comparison=computed(()=>props.models.filter(m=>keys.value.includes(m.task)&&m.available!==false).map(m=>{
  const result=m.default?d.value.summary[m.task]:props.entry.models.find(r=>r.id===m.id)
  return {...m,...result}
 }))

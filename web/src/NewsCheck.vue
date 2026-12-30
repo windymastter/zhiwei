@@ -35,12 +35,12 @@ onMounted(()=>{if(!previous)lookup(true)})
       <blockquote>{{risk.lead}}</blockquote>
       <p>分数反映文本特征，不能证明真伪。修改检索框只更新证据。</p>
     </template>
-    <p v-else>{{busy?'正在分析原文…':'当前没有可用的新闻模型。'}}</p>
+    <p v-else>{{busy?'正在检索…':'未安装新闻专题模型，仍可修改下方说法并检索已同步的公开资料。'}}</p>
     <hr/>
     <h3><Globe :size="17"/>核查范围</h3>
-    <p>定时同步中国互联网联合辟谣平台与新华网，结合 TrendFact 历史资料检索。不会向外部站点发送待查文本。</p>
+    <p>同步中国互联网联合辟谣平台与新华网{{check?.archive?'，结合 TrendFact 历史资料检索':''}}。不会向外部站点发送待查文本。</p>
     <div v-if="check" class="sub">最近同步 {{time}}<br/>可检索 {{check.entries.toLocaleString()}} 条记录</div>
-    <p v-if="check&&!check.fresh" class="warning">部分来源未更新，可能仅有历史资料。</p>
+    <p v-if="check&&!check.fresh" class="warning">{{check.entries?'部分来源未更新，可能仅有历史资料。':'尚未获取资料，请检查网络后稍后重试。'}}</p>
   </aside>
   <section aria-live="polite">
     <h3>核对一条具体说法</h3>
@@ -64,7 +64,7 @@ onMounted(()=>{if(!previous)lookup(true)})
         <b>近期辟谣示例</b>
         <button v-for="ex in check.examples" :key="ex" @click="query=ex;lookup(false)">{{ex}}</button>
       </div>
-      <div class="credits">历史资料摘编自 Zhang 等（2026）<a href="https://huggingface.co/datasets/zxc123cc/TrendFact" target="_blank" rel="noopener noreferrer">TrendFact</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></div>
+      <div v-if="check.archive" class="credits">历史资料摘编自 Zhang 等（2026）<a href="https://huggingface.co/datasets/zxc123cc/TrendFact" target="_blank" rel="noopener noreferrer">TrendFact</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></div>
     </template>
   </section>
 </div>

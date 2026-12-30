@@ -93,7 +93,10 @@ def check(body:Query):
     if len(grams(text))<2:raise HTTPException(422,'请补充更完整的新闻内容。')
     with infer_lock:
         risk=analyze_news(text)
-    claim=body.claim.strip() or (risk['lead'] if risk else text[:110])
+    # A model's truncated input can discard a question mark or a trailing
+    # qualification. Preserve the complete first sentence for evidence lookup.
+    first=re.sub(r'^(?:原标题|标题|新闻标题)[：:]\s*','',text)
+    claim=body.claim.strip() or re.split(r'[\n。！!]|(?<=[?？])',first,1)[0].strip()[:160]
     if len(grams(claim))<2:raise HTTPException(422,'请输入具体的待核查说法。')
     feed,entries,idf=index(stamp(LIVE),stamp(HISTORY))
     if not COMPACT and time.time()-feed.get('attempt',0)>1800 and sync_lock.acquire(False):
@@ -107,7 +110,7 @@ def check(body:Query):
     sources=feed.get('sources',{})
     current=sum(0<=time.time()-v<5400 for v in sources.values())
     suggestions=list(dict.fromkeys(r['claim'] for r in feed.get('rows',[]) if r['stance']=='refute'))[:3]
-    return dict(claim=claim,status=status,risk=risk,items=rows,examples=suggestions,
+    return dict(claim=claim,status=status,risk=risk,items=rows,examples=suggestions,archive=HISTORY.is_file(),
                 entries=len(entries),lastSync=max(sources.values(),default=0),sources=current,
                 fresh=current==len(fact_sync.FEEDS) and not feed.get('failed'))
 

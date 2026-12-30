@@ -1,5 +1,6 @@
 """News/claim style model, separate from social-post scoring and evidence retrieval."""
 import os
+from importlib.util import find_spec
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -52,7 +53,7 @@ def analyze_news(text):
     long = len(text) >= 140
     article = domain and long
     name = 'article' if article else 'news'
-    if not (STORE/(name+'.npz')).is_file():
+    if not (STORE/(name+'.npz')).is_file() or not all(find_spec(k) for k in ('numpy','torch','sklearn','scipy')):
         return None
     sample = article_text(text) if article else first
     p = params(name)

@@ -1,5 +1,7 @@
 .venv/
 .work/
+outputs/
+runtime/
 web/node_modules/
 deploy/private/
 deploy/.env

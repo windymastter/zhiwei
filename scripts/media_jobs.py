@@ -1,6 +1,7 @@
 """One media queue. Job reads/deletes require the separate per-job owner token."""
 import json
 import logging
+from importlib.util import find_spec
 import os
 from pathlib import Path
 import secrets
@@ -84,12 +85,19 @@ def execute(job_id,score):
             expiry.start()
 
 
+def has_media(kind):
+    packages=["rapidocr_onnxruntime","cv2","onnxruntime","numpy","PIL"]
+    if kind=="video":packages.append("av")
+    return all(find_spec(pkg) is not None for pkg in packages)
+
 def install(app,score):
     @app.post("/api/v1/jobs",status_code=202)
     async def create(request: Request):
         kind=request.headers.get("x-media-kind")
         if kind not in ("image","video"):
             raise HTTPException(422,"未知媒体类型。")
+        if not has_media(kind):
+            raise HTTPException(503,"未安装媒体组件。请在源码版安装 requirements-media.txt。")
         if not slots.acquire(blocking=False):
             raise HTTPException(429,"媒体任务较多，请稍后再试。")
         job_id=secrets.token_hex(16)

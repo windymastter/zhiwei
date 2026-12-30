@@ -132,10 +132,11 @@ onMounted(()=>{
     <div class="intro"><Wave/><h1>{{heads[page][0]}}</h1><p>{{heads[page][1]}}</p></div>
     <template v-if="page===0">
       <div class="channels">
-        <button v-for="([k,name,icon]) in channels" :key="k" :class="{active:channel===k}" :aria-pressed="channel===k" @click="channel=k"><component :is="icon" :size="17"/>{{name}}</button>
+        <button v-for="([k,name,icon]) in channels.filter(([key])=>caps[key]!==false)" :key="k" :class="{active:channel===k}" :aria-pressed="channel===k" @click="channel=k"><component :is="icon" :size="17"/>{{name}}</button>
         <button v-if="caps.extension" class="plugin-button" :class="{active:channel==='plugin'}" aria-label="浏览器插件" @click="channel='plugin'"><Puzzle :size="17"/><span>浏览器插件</span></button>
       </div>
       <p class="remote-notice" v-if="remote">服务器模式 · 提交的文字和文件将发送至 {{locationHost}}，请先移除敏感信息。</p>
+      <p class="small-note" v-else-if="caps.portable"><Info :size="15"/>本地轻量版 · AI 使用混合语料 SVM，谣言风险使用微博 SVM。{{!caps.image?'图片与视频需另装媒体组件。':''}}</p>
       <Mail v-if="channel==='mail'"/>
       <Plugin v-else-if="channel==='plugin'"/>
       <Media v-else-if="channel!=='text'" :kind="channel" :key="channel" :remote="remote" :speech="!!caps.speech"/>

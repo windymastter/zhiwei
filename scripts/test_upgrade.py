@@ -29,6 +29,23 @@ class Upgrade(unittest.TestCase):
         self.assertEqual(self.c.post("/api/analyze",json={},headers={"Origin":"https://unrelated.invalid"}).status_code,403)
         self.assertEqual(self.c.post("/api/analyze",content="{}").status_code,415)
 
+    def test_portable_inference(self):
+        if not workbench.PORTABLE:
+            self.skipTest("Run with ZHIWEI_PORTABLE=1 for the source distribution")
+        models=self.c.get("/api/status").json()["models"]
+        self.assertEqual({m['id'] for m in models if m['available']},set(workbench.portable_svm.NAMES))
+        sample="明天下午图书馆举行读书会，请同学们提前登记。"
+        result=self.c.post("/api/analyze",json={"text":sample}).json()
+        self.assertEqual(result['device'],'CPU')
+        self.assertEqual(set(result['summary']),{'ai','rumor'})
+        self.assertEqual(''.join(t['text'] for t in result['tokens']),sample)
+        for m in models:
+            r=self.c.post("/api/compare",json={"text":sample,"model":m['id']})
+            self.assertEqual(r.status_code,200 if m['available'] else 409)
+            if m['default']:
+                self.assertAlmostEqual(r.json()['score'],result['summary'][m['task']]['score'])
+        self.assertNotIn('torch',__import__('sys').modules)
+
     def test_inference_limits_and_cache(self):
         sample="第一句消息较长。第二句，第三句。第四部分，也请核实。第五部分有变化。"
         calls=[]

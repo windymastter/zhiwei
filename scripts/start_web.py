@@ -49,7 +49,12 @@ def main():
             webbrowser.open(URL)
         return
     import uvicorn
-    from workbench import DIST, app
+    from workbench import DIST, app, PORTABLE, TASKS, enabled
+
+    if PORTABLE:
+        if not all(enabled(name) for name in TASKS.values()):
+            raise SystemExit("缺少轻量模型文件。请完整解压发行包，保留 portable 文件夹。")
+        print("轻量版 · 使用内置 SVM 双模型，首次运行无需下载权重。", flush=True)
 
     if not (DIST / "index.html").is_file():
         raise SystemExit("请先构建网页。运行 npm.cmd --prefix web run build")

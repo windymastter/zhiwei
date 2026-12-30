@@ -3,6 +3,7 @@
 !scripts/
 scripts/*
 !scripts/workbench.py
+!scripts/portable_svm.py
 !scripts/fusion_model.py
 !scripts/factcheck.py
 !scripts/fact_sync.py

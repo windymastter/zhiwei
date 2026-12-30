@@ -1,0 +1,6 @@
+-r requirements-lite.txt
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+opencv-python==4.11.0.86
+Pillow>=10
+av==19.1.0
