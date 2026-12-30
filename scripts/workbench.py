@@ -26,15 +26,18 @@ from mailcheck import inspect_mail
 import access
 from fastapi import Request as HttpRequest
 import media_jobs
+import factcheck
 
 app=FastAPI(title="知微 · 智能文本检测",docs_url=None,redoc_url=None,openapi_url=None)
 access.install(app)
+factcheck.install(app)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[access.HOST] if access.HOST else ["localhost","127.0.0.1","testserver"])
 app.post("/api/v1/mail/analyze")(inspect_mail)
 
 @app.get("/api/v1/capabilities")
 def capabilities():
     return {"location":"server" if access.HOST else "local", "mail":"rules", "extension":not access.HOST,
+            "news":factcheck.HISTORY.is_file(),
             "limit":MAX_CHARS, "speech":(ROOT/"models/faster-whisper-base/model.bin").is_file()}
 
 @app.get("/api/v1/extension.zip")

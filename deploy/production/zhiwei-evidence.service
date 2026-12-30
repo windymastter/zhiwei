@@ -1,0 +1,19 @@
+[Unit]
+Description=Refresh fixed public fact-check and news feeds
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=10001
+Group=10001
+ExecStart=/usr/bin/python3 -B /opt/zhiwei/fact_sync.py --output /opt/zhiwei/assets/models/news-v1/feed/live.json
+TimeoutStartSec=100
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/zhiwei/assets/models/news-v1/feed
+InaccessiblePaths=/opt/zhiwei/accounts
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=

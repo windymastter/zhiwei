@@ -3,9 +3,11 @@ import {ref,computed,onUnmounted} from 'vue'
 import {Highlighter,ChartNoAxesCombined,Columns3,Info,ChevronRight,ChevronLeft,Layers,ArrowRight,Play,LoaderCircle,ScanText} from 'lucide-vue-next'
 import {titles,pct,delta,verdict,api} from './state'
 import reference from './references.json'
+import NewsCheck from './NewsCheck.vue'
+import {Globe} from 'lucide-vue-next'
 const props=defineProps({entry:Object,models:Array})
 const d=computed(()=>props.entry.data)
-const tabs=[['关键片段',Highlighter],['多维分析',ChartNoAxesCombined],['模型对比',Columns3]]
+const tabs=[['关键片段',Highlighter],['多维分析',ChartNoAxesCombined],['模型对比',Columns3],['新闻核查',Globe]]
 const tab=ref(0)
 const keys=computed(()=>Object.keys(d.value.summary))
 const group=ref(keys.value[0])
@@ -60,13 +62,14 @@ function explanation(p,k) {
 <template>
 <section class="panel analysis">
   <div class="analysis-tabs">
-    <div class="tabs">
+    <div class="tabs check-tabs">
       <button v-for="([name,icon],i) in tabs" :key="i" :class="{active:tab===i}" @click="tab=i"><component :is="icon" :size="18"/>{{name}}</button>
     </div>
     <div class="legends" v-if="tab===0">
       <button v-for="k in keys" :key="k" :class="[k,{muted:filter&&filter!==k}]" :aria-pressed="filter===k" @click="toggle(k)"><i/>{{k==='ai'?'AI 生成特征':'谣言风险特征'}}</button>
     </div>
   </div>
+  <NewsCheck v-if="tab===3" :entry="entry"/>
   <div v-if="tab===0" class="detail-grid">
     <div class="marked">
       <div class="annotated"><template v-for="(token,i) in d.tokens" :key="i"><button v-if="token.index!=null && order.includes(token.index)" :class="['fragment',kind(d.pieces[token.index]),{chosen:current===token.index}]" :aria-pressed="current===token.index" @click="selected=token.index">{{token.text}}</button><span v-else>{{token.text}}</span></template></div>
@@ -123,3 +126,10 @@ function explanation(p,k) {
   </div>
 </section>
 </template>
+<style scoped>
+@media(max-width:730px){
+  .analysis-tabs .check-tabs{width:100%;justify-content:space-evenly;gap:3px}
+  .analysis-tabs .check-tabs button{font-size:13px;white-space:nowrap;gap:2px}
+  .analysis-tabs .check-tabs button :deep(svg){display:none}
+}
+</style>

@@ -29,7 +29,7 @@ const remote=ref(!['localhost','127.0.0.1'].includes(location.hostname))
 const caps=ref({})
 const channels=[['text','文本',FileText],['image','图片',Image],['video','视频',Video],['mail','邮件',MailOpen]]
 const headings={
- text:['智能内容检测','识别 AI 生成特征与谣言风险，定位关键片段。'],
+ text:['智能内容检测','识别 AI 生成特征和谣言风险，在「新闻核查」中查找证据。'],
  image:['图片文字检测','提取截图中的文字，校对后检测内容风险。'],
  video:['视频内容检测','分析字幕、语音和画面文字，按时间定位。'],
  mail:['邮件风险筛查','检查营销和钓鱼线索，核对可见发件信息。'],

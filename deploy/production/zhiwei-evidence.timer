@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Zhiwei evidence twice per hour
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00
+RandomizedDelaySec=60
+Persistent=true
+Unit=zhiwei-evidence.service
+
+[Install]
+WantedBy=timers.target

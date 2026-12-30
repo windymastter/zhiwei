@@ -1,3 +1,4 @@
+export const factStates={unknown:'证据不足',support:'有资料支持该说法',refute:'有资料反驳该说法',conflict:'来源结论有分歧'}
 export const samples=[
   {name:'社交平台消息',text:'重磅消息！星河市将从下月起正式实行每周四天工作制，所有企事业单位都要执行。据悉，该政策已通过内部审批，所有企业都将统一调整作息时间，员工的薪资待遇保持不变。\n据相关专家预测，该措施有望将整体工作效率提升 30%，并显著降低企业运营成本。\n看到的朋友赶紧转发给身边的同事，别错过这个好消息！'},
   {name:'日常生活随笔',text:'昨天下班经过桥头那家旧书店，发现门口又多了两箱书。我蹲下来挑了半天，最后花八块钱买了本散文集。老板找零钱的时候问我，前阵子订的那本地图册还要不要。\n回去的路上下了点雨。我把书裹在外套里，到家才发现，书页里还夹着一张去年的电影票。'},
@@ -44,6 +45,13 @@ export function report(entry){
     for(const m of entry.models)lines.push(titles[m.task]+'  '+m.name+'  '+pct(m.score)+'  阈值 '+pct(m.cutoff)+'  '+verdict(m.task,m.positive)+'  '+m.ms+' ms')
   }
   lines.push('','长文本按段计算，再按清洗后字符数加权。分数仅为模型倾向，无法证明作者身份、AI 撰写比例或事实真伪。谣言模型面向微博，新闻需独立核查。')
+  if(entry.check){
+    const c=entry.check
+    lines.push('','【新闻核查】',c.claim, factStates[c.status], '证据仅适用于所列说法和时间，相关线索不能直接判定真伪。')
+    if(c.risk)lines.push('原文初筛 '+pct(c.risk.score)+'，阈值 '+pct(c.risk.cut)+'，'+(c.risk.kind==='article'?'新冠专题长文':'短声明')+'模型')
+    for(const item of c.items)lines.push('',item.title,item.source+' '+item.date+' '+(item.exact?'相同说法':'相关线索'),item.url)
+    lines.push('历史声明摘编自 Zhang 等（2026），TrendFact，CC BY 4.0，https://huggingface.co/datasets/zxc123cc/TrendFact')
+  }
   const file=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/plain;charset=utf-8'})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(file)

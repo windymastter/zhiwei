@@ -4,6 +4,9 @@
 scripts/*
 !scripts/workbench.py
 !scripts/fusion_model.py
+!scripts/factcheck.py
+!scripts/fact_sync.py
+!scripts/news_risk.py
 !scripts/benchmark.py
 !scripts/demo.py
 !scripts/detect_trained.py
